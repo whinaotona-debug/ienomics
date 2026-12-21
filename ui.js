@@ -1,7 +1,7 @@
-﻿import { state } from './state.js?v=277';
-import { getIcon, rb, rbPair, esc, jobTitleHtml, formatTimeLeft, getCurrentMarketRates, getTemplateIdFromTask, formatRepeatLabel, formatPaymentSchedule, formatPaymentAmountLabel, scheduledPaymentAmount, getUpcomingPayments, getHelpStampData, groupPointActivityByDay, formatJapanClock, japanParts, japanDeadlineMs, japanDayStartMs, MARKET_ORDER, MARKET_META, CHART_TOTAL, getInvestmentPortfolioValue, getInvestmentValues, getTradeableMarkets, getMarketSheetInfo, getPortfolioHistory, getHeldMarketNames, getActiveInvestments, shouldSweepExpiredTask, getMarketFlashLine, getMarketMovePct, bankTotalBalance, bankTotalInterest, bankDepositPrincipal, getLineInstallGateKind, getSetupBrowserPromptKind, markInstallPromptDoneIfStandalone, isTicketIdleOwned, isChildVisibleTicket, pickWeekendNewsItems, isFreshWeekendNews, WEEKEND_NEWS_ABOUTS } from './utils.js?v=277';
-import { refreshTutorial } from './tutorial.js?v=277';
-import { auth } from './firebase.js?v=277';
+﻿import { state } from './state.js?v=278';
+import { getIcon, rb, rbPair, esc, jobTitleHtml, formatTimeLeft, getCurrentMarketRates, getTemplateIdFromTask, formatRepeatLabel, formatPaymentSchedule, formatPaymentAmountLabel, scheduledPaymentAmount, getUpcomingPayments, getHelpStampData, groupPointActivityByDay, formatJapanClock, japanParts, japanDeadlineMs, japanDayStartMs, MARKET_ORDER, MARKET_META, CHART_TOTAL, getInvestmentPortfolioValue, getInvestmentValues, getTradeableMarkets, getMarketSheetInfo, getPortfolioHistory, getHeldMarketNames, getActiveInvestments, shouldSweepExpiredTask, getMarketFlashLine, getMarketMovePct, bankTotalBalance, bankTotalInterest, bankDepositPrincipal, getLineInstallGateKind, getSetupBrowserPromptKind, markInstallPromptDoneIfStandalone, isTicketIdleOwned, isChildVisibleTicket, pickWeekendNewsItems, isFreshWeekendNews, WEEKEND_NEWS_ABOUTS } from './utils.js?v=278';
+import { refreshTutorial } from './tutorial.js?v=278';
+import { auth } from './firebase.js?v=278';
 import { isSignInWithEmailLink } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 const appDiv = document.getElementById('app');
@@ -947,6 +947,11 @@ function renderHome() {
             ${state.role === 'parent' && activeTasks.some(t => t.status === 'completed')
               ? `<div class="flex-none px-2 pt-2 bg-[#fbfefd]">
                   <button type="button" onclick="approveAllCompletedTasks()" class="w-full solid-btn primary-btn py-2 text-[10px] font-bold shadow-sm">確認待ちをまとめて付与</button>
+                </div>`
+              : ''}
+            ${state.role === 'child' && activeTasks.filter(t => t.status === 'accepted').length >= 2
+              ? `<div class="flex-none px-2 pt-2 bg-[#fbfefd]">
+                  <button type="button" onclick="completeAllAcceptedTasks()" class="w-full solid-btn py-2 text-[10px] font-bold shadow-sm text-emerald-600 border-emerald-200 bg-emerald-50 hover:bg-emerald-100">すべて完了（${activeTasks.filter(t => t.status === 'accepted').length}件）</button>
                 </div>`
               : ''}
             <div class="flex-1 overflow-y-auto overflow-x-hidden p-2 space-y-1.5 bg-[#fbfefd]">

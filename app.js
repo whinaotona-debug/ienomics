@@ -1,17 +1,17 @@
-﻿import { state } from './state.js?v=277';
-import { render, drawInvestChart } from './ui.js?v=277';
-import { applyFuriganaState, requestPushPermission, sendPushNotification, getTemplateIdFromTask, dateKeyToValue, getCurrentMarketRates, japanTodayKey, japanYesterdayKey, japanParts, japanDeadlineMs, msUntilJapanMidnight, marketNameFromId, MARKET_META, MARKET_ORDER, getInvestmentPortfolioValue, getHoldingValue, getHoldingShares, getInvestmentValues, getActiveInvestments, buildInvestmentEodRows, analyzeInvestmentEodMigration, INVESTMENT_EOD_MIGRATION_KEY, selfTestInvestmentEodLogic, normalizeSheetUrl, parseMarketSheetCsv, setMarketSheetSeries, scheduledPaymentAmount, shouldSweepExpiredTask, isScheduledPaymentDue, lastScheduledPaymentDueKey, bankDepositBalance, clearInstallBrowserHelp, isStandalonePwa, getLineInstallGateKind, isTicketIdleOwned, ticketTransition, selfTestTicketFlow, isTicketRedeemLockOrphaned, TICKET_REDEEM_LOCK_TTL_MS, childrenSnapshotAction } from './utils.js?v=277';
-import { showAlert, showConfirm, showPrompt, showToast, setBusy, showParentSetupComplete, shareFamilySyncLink } from './dialog.js?v=277';
-import { startTutorial, hasSeenTutorial } from './tutorial.js?v=277';
-import { initPush, isPushActive, isPushSupported, requestPushPermission as askPushPermission, unregisterPush, getPushError } from './push.js?v=277';
-import { db, auth, firebaseApp } from './firebase.js?v=277';
+﻿import { state } from './state.js?v=278';
+import { render, drawInvestChart } from './ui.js?v=278';
+import { applyFuriganaState, requestPushPermission, sendPushNotification, getTemplateIdFromTask, dateKeyToValue, getCurrentMarketRates, japanTodayKey, japanYesterdayKey, japanParts, japanDeadlineMs, msUntilJapanMidnight, marketNameFromId, MARKET_META, MARKET_ORDER, getInvestmentPortfolioValue, getHoldingValue, getHoldingShares, getInvestmentValues, getActiveInvestments, buildInvestmentEodRows, analyzeInvestmentEodMigration, INVESTMENT_EOD_MIGRATION_KEY, selfTestInvestmentEodLogic, normalizeSheetUrl, parseMarketSheetCsv, setMarketSheetSeries, scheduledPaymentAmount, shouldSweepExpiredTask, isScheduledPaymentDue, lastScheduledPaymentDueKey, bankDepositBalance, clearInstallBrowserHelp, isStandalonePwa, getLineInstallGateKind, isTicketIdleOwned, ticketTransition, selfTestTicketFlow, isTicketRedeemLockOrphaned, TICKET_REDEEM_LOCK_TTL_MS, childrenSnapshotAction } from './utils.js?v=278';
+import { showAlert, showConfirm, showPrompt, showToast, setBusy, showParentSetupComplete, shareFamilySyncLink } from './dialog.js?v=278';
+import { startTutorial, hasSeenTutorial } from './tutorial.js?v=278';
+import { initPush, isPushActive, isPushSupported, requestPushPermission as askPushPermission, unregisterPush, getPushError } from './push.js?v=278';
+import { db, auth, firebaseApp } from './firebase.js?v=278';
 import {
   computeBankInterestState,
   bankInterestStateChanged,
   bankInterestWritePayload,
   initialBankDepositFields,
   selfTestBankInterestLogic
-} from './bankInterest.js?v=277';
+} from './bankInterest.js?v=278';
 import { collection, addDoc, onSnapshot, query, where, updateDoc, doc, setDoc, getDoc, getDocs, increment, deleteDoc, writeBatch, runTransaction, arrayUnion, deleteField } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { signInWithEmailAndPassword, signInAnonymously, signOut, isSignInWithEmailLink, signInWithEmailLink, updatePassword, verifyPasswordResetCode, confirmPasswordReset } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-functions.js";
@@ -1718,6 +1718,39 @@ window.completeTask = async (id) => guard(`completeTask:${id}`, async () => {
   }); 
   showToast("完了を報告しました");
 }, { busyLabel: '送信しています...' });
+
+/** 子供：進行中のお仕事をまとめて完了報告 */
+window.completeAllAcceptedTasks = async () => {
+  const targets = (state.tasks || []).filter(t => t.status === 'accepted');
+  if (!targets.length) return showAlert('いま完了できるお仕事はありません');
+  const ok = await showConfirm(
+    `進行中の${targets.length}件のお仕事を、まとめて完了報告します。`,
+    { title: 'すべて完了しますか？', okLabel: 'すべて完了' }
+  );
+  if (!ok) return;
+
+  await guard('completeAllAcceptedTasks', async () => {
+    let count = 0;
+    await runTransaction(db, async (tx) => {
+      const snaps = await Promise.all(targets.map(t => tx.get(doc(db, 'tasks', t.id))));
+      const now = Date.now();
+      count = 0;
+      snaps.forEach(snap => {
+        if (!snap.exists()) return;
+        const data = snap.data() || {};
+        if (data.status !== 'accepted') return; // 途中で変わった仕事は触らない
+        count += 1;
+        tx.update(snap.ref, {
+          status: 'completed',
+          completedAt: now,
+          isExpired: Boolean(data.deadline && now > data.deadline)
+        });
+      });
+      if (!count) throw new Error('いま完了できるお仕事はありません');
+    });
+    showToast(`${count}件の完了を報告しました`);
+  }, { busyLabel: 'まとめて送信しています...' });
+};
 
 /**
  * 承認とポイント付与を1つのトランザクションで行う。
@@ -3890,6 +3923,6 @@ window.loginParent = async () => {
 // PWA: オフラインでも開けるようにサービスワーカーを登録する
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js?v=277').catch(err => console.warn('SW登録失敗:', err));
+    navigator.serviceWorker.register('sw.js?v=278').catch(err => console.warn('SW登録失敗:', err));
   });
 }
