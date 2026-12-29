@@ -150,9 +150,11 @@ const KIDS_PAPER_PROMPT = [
   '【値動きの言い方】',
   'どれくらい動いたかは、毎回自分の言葉で伝える（例の形:「100円が98円になったくらいの下げ」）。「材料待ち」「様子見」「買い優勢」「売り優勢」のような決まり文句や「約0.0%」は使わない。',
   'ほとんど動かなかった日は、上げる力と下げる力になったできごとを見出しから探して書く。',
+  '動きが小さい日（約0.4%以下）は、つながりの弱い見出しを無理に理由にしない。',
   '',
   '【うそを書かない】',
   '理由にしてよいのは、見出しか「これまでの理由」に書いてあるできごとだけ。書いていない事件・会社の発表・数字を作らない。',
+  'その指数や値段に入っていない会社の話、関係のない発表を理由にしない。ほかの指数（日経平均など）がどう動いたかは、渡されていなければ書かない。',
   '見出しから考えた推測は「〜とみられる」「〜と考えた人が多かったようだ」と書く。',
   '理由になるできごとが見つからなければ reasonFound を false にし、「はっきりした理由は見つかっていない」と正直に書いてから、しくみを短く説明する。',
   '％の数字は、渡されたものだけを使う。見出しの文をそのまま写さず、自分の言葉で書く。',
@@ -196,7 +198,7 @@ function parseKidsArticle(text, source) {
   const title = line(row?.title);
   const blurb = line(row?.blurb);
   const topics = (Array.isArray(row?.topics) ? row.topics : []).map(line).filter(Boolean).slice(0, 5);
-  const body = String(row?.body || '').trim();
+  const body = String(row?.body || '').replace(/\\n/g, '\n').trim(); // 改行が文字の「\\n」で来ることがある
   const all = [title, blurb, ...topics, body].join('\n');
   if (!title || body.length < 160) return null;
   if (looksLikeMeta(all) || hasUnknownPercent(all, source)) return null;
@@ -354,7 +356,7 @@ function parseWeekendArticle(text) {
   const title = line(row?.title);
   const blurb = line(row?.blurb);
   const topics = (Array.isArray(row?.topics) ? row.topics : []).map(line).filter(Boolean).slice(0, 5);
-  const body = String(row?.body || '').trim();
+  const body = String(row?.body || '').replace(/\\n/g, '\n').trim(); // 改行が文字の「\\n」で来ることがある
   if (!title || body.length < 200) return null;
   if (looksLikeMeta([title, blurb, body].join('\n'))) return null;
   return { title: title.slice(0, 80), blurb: (blurb || title).slice(0, 80), topics, body: body.slice(0, 4000) };

@@ -95,6 +95,13 @@ function decodeXml(s) {
     .replace(/&apos;/g, "'");
 }
 
+/** 見出しの日時。書いていなければ null */
+function itemTime(body) {
+  const m = body.match(/<(?:pubDate|dc:date|updated|published)[^>]*>([\s\S]*?)</i);
+  const at = m ? Date.parse(decodeXml(m[1]).trim()) : NaN;
+  return Number.isFinite(at) ? at : null;
+}
+
 function parseRssItems(xml) {
   const items = [];
   const raw = String(xml || '');
@@ -105,7 +112,7 @@ function parseRssItems(xml) {
     const link = decodeXml((body.match(/<link[^>]*>([\s\S]*?)<\/link>/i) || [])[1]
       || (body.match(/<link[^>]+href=["']([^"']+)["']/i) || [])[1]
       || '').trim();
-    if (title && isHttpUrl(link)) items.push({ title, url: link });
+    if (title && isHttpUrl(link)) items.push({ title, url: link, at: itemTime(body) });
   }
   const entries = raw.split(/<entry[\s>]/i).slice(1);
   for (const chunk of entries) {
@@ -114,7 +121,7 @@ function parseRssItems(xml) {
     const link = decodeXml((body.match(/<link[^>]+href=["']([^"']+)["']/i) || [])[1]
       || (body.match(/<link[^>]*>([\s\S]*?)<\/link>/i) || [])[1]
       || '').trim();
-    if (title && isHttpUrl(link)) items.push({ title, url: link });
+    if (title && isHttpUrl(link)) items.push({ title, url: link, at: itemTime(body) });
   }
   return items;
 }
@@ -277,6 +284,9 @@ const ABOUT_WORDS = {
   原油: /原油|石油|WTI|OPEC|ガソリン|ホルムズ|中東|イラン|サウジ/i
 };
 const MAX_HEADLINES = 12;
+const HEADLINE_DAYS = 4; // 古い発表を今日の値動きの理由にしない
+// 取引所の事務的なお知らせ。値動きの理由にはならない
+const NOT_A_REASON = /上場承認|上場を承認|新規上場|上場廃止|売買停止|監理銘柄|整理銘柄|呼値|立会外/;
 
 function pickHeadlines(about, rows, topicOf) {
   const score = (row, i) =>
@@ -284,9 +294,10 @@ function pickHeadlines(about, rows, topicOf) {
     + (topicOf(row, i) === about ? 2 : 0)
     + (MARKET_WORDS.test(row.title) ? 1 : 0);
   const seen = new Set();
+  const oldest = Date.now() - HEADLINE_DAYS * 86400000;
   return rows
-    .map((row, i) => ({ title: row.title.slice(0, 120), n: score(row, i) }))
-    .filter(r => r.n > 0 && !seen.has(r.title) && seen.add(r.title))
+    .map((row, i) => ({ title: row.title.slice(0, 120), at: row.at, n: score(row, i) }))
+    .filter(r => r.n > 0 && !NOT_A_REASON.test(r.title) && (!r.at || r.at > oldest) && !seen.has(r.title) && seen.add(r.title))
     .sort((x, y) => y.n - x.n)
     .slice(0, MAX_HEADLINES)
     .map(r => r.title);
