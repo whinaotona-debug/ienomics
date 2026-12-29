@@ -1,7 +1,7 @@
-﻿import { state } from './state.js?v=279';
-import { getIcon, rb, rbPair, esc, jobTitleHtml, formatTimeLeft, getCurrentMarketRates, getTemplateIdFromTask, formatRepeatLabel, formatPaymentSchedule, formatPaymentAmountLabel, scheduledPaymentAmount, getUpcomingPayments, getHelpStampData, groupPointActivityByDay, formatJapanClock, japanParts, japanDeadlineMs, japanDayStartMs, MARKET_ORDER, MARKET_META, CHART_TOTAL, getInvestmentPortfolioValue, getInvestmentValues, getTradeableMarkets, getMarketSheetInfo, getPortfolioHistory, getHeldMarketNames, getActiveInvestments, shouldSweepExpiredTask, getMarketFlashLine, getMarketMovePct, bankTotalBalance, bankTotalInterest, bankDepositPrincipal, getLineInstallGateKind, getSetupBrowserPromptKind, markInstallPromptDoneIfStandalone, isTicketIdleOwned, isChildVisibleTicket, pickWeekendNewsItems, isFreshWeekendNews, WEEKEND_NEWS_ABOUTS } from './utils.js?v=279';
-import { refreshTutorial } from './tutorial.js?v=279';
-import { auth } from './firebase.js?v=279';
+﻿import { state } from './state.js?v=280';
+import { getIcon, rb, rbPair, esc, jobTitleHtml, formatTimeLeft, getCurrentMarketRates, getTemplateIdFromTask, formatRepeatLabel, formatPaymentSchedule, formatPaymentAmountLabel, scheduledPaymentAmount, getUpcomingPayments, getHelpStampData, groupPointActivityByDay, formatJapanClock, japanParts, japanDeadlineMs, japanDayStartMs, MARKET_ORDER, MARKET_META, CHART_TOTAL, getInvestmentPortfolioValue, getInvestmentValues, getTradeableMarkets, getMarketSheetInfo, getPortfolioHistory, getHeldMarketNames, getActiveInvestments, shouldSweepExpiredTask, getMarketFlashLine, getMarketMovePct, bankTotalBalance, bankTotalInterest, bankDepositPrincipal, getLineInstallGateKind, getSetupBrowserPromptKind, markInstallPromptDoneIfStandalone, isTicketIdleOwned, isChildVisibleTicket, pickWeekendNewsItems, isFreshWeekendNews, WEEKEND_NEWS_ABOUTS } from './utils.js?v=280';
+import { refreshTutorial } from './tutorial.js?v=280';
+import { auth } from './firebase.js?v=280';
 import { isSignInWithEmailLink } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 const appDiv = document.getElementById('app');
@@ -1038,7 +1038,7 @@ function renderInvest() {
         </div>
       </div>
     ` : ''}
-    <div class="w-full h-[180px] mb-3 p-1 min-w-0"><div class="ie-chart-slot w-full h-full"><canvas id="investChart"></canvas></div></div>
+    <div class="ie-invest-chart w-full mb-3 min-w-0"><div class="ie-chart-slot w-full h-full"><canvas id="investChart"></canvas></div></div>
     <p class="text-[9px] font-bold text-center mb-4 text-[#7a8f88]">
       ${chartName === CHART_TOTAL
         ? '自分の運用資産の推移（評価額と元本・円）'
@@ -1608,6 +1608,11 @@ export function drawInvestChart() {
   const maxTicks = range === 'month' ? 6 : (range === 'week' ? 7 : 4);
   const fewPoints = history.labels.length <= 3;
   const pointRadius = isDetail ? (fewPoints ? 4 : (history.labels.length > 40 ? 0 : 2)) : 0;
+  // 線が上から下まで広く動いて見えるよう、縦の目もりを実際の値の範囲に合わせる
+  const values = [...history.assets, ...history.principal].map(Number).filter(Number.isFinite);
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const room = Math.max((high - low) * 0.06, 1);
   investChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
@@ -1618,7 +1623,7 @@ export function drawInvestChart() {
           data: history.assets,
           borderColor: color,
           backgroundColor: color + '14',
-          borderWidth: 1.5,
+          borderWidth: isDetail ? 2.5 : 2,
           tension: fewPoints ? 0 : 0.2,
           pointRadius,
           fill: isDetail
@@ -1668,8 +1673,8 @@ export function drawInvestChart() {
           display: isDetail,
           grid: { display: false },
           ticks: {
-            font: { size: 9 },
-            color: '#94a3b8',
+            font: { size: 11 },
+            color: '#5f7970',
             maxTicksLimit: maxTicks,
             autoSkip: true,
             maxRotation: 0
@@ -1678,15 +1683,20 @@ export function drawInvestChart() {
         y: {
           display: isDetail,
           border: { dash: [4, 4] },
-          grid: { color: '#f8fafc' },
+          min: low - room,
+          max: high + room,
+          grid: { color: '#e3ece8' },
           ticks: {
-            font: { size: 9 },
-            color: '#94a3b8',
+            font: { size: 11 },
+            color: '#5f7970',
+            precision: 0,
+            maxTicksLimit: 7,
+            includeBounds: false,
             callback: (v) => Number(v).toLocaleString()
           }
         }
       },
-      layout: { padding: isDetail ? 0 : 5 }
+      layout: { padding: isDetail ? 0 : { top: 2, bottom: 2, left: 4, right: 4 } }
     }
   });
 }
@@ -1796,7 +1806,7 @@ function renderNews() {
           : '';
         const detail = [legacyHtml, topicHtml, bodyHtml].filter(Boolean).join('');
         return `<article class="block p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <p class="ie-news-kicker">${esc(g.about)}・${n.ai ? 'AIの記事' : 'しくみの解説'}${/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') ? `（${Number(n.date.slice(5, 7))}月${Number(n.date.slice(8))}日）` : ''}</p>
+          <p class="ie-news-kicker">${esc(g.about)}${n.ai ? '' : '・しくみの解説'}${/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') ? `（${Number(n.date.slice(5, 7))}月${Number(n.date.slice(8))}日）` : ''}</p>
           <p class="text-[14px] font-black text-slate-800 leading-snug ie-wrap-text${detail ? ' ie-news-title' : ''}">${esc(label)}</p>
           ${detail}
         </article>`;
@@ -1817,8 +1827,12 @@ function renderNews() {
     }
   }
   const learnHint = useWeekend
-    ? `<p class="text-[11px] font-bold text-slate-500 mb-3 leading-relaxed">土日は取引所が休みです。値動きの代わりに、AIが毎日ちがうトピックスを書いています。まちがっていることもあります。</p>`
-    : `<p class="ie-news-disclaimer mb-3">${esc(state.marketNewsDisclaimer || '※これは実際の速報ではなく、経済を学ぶための解説です。')}</p>`;
+    ? `<p class="text-[11px] font-bold text-slate-500 mb-3 leading-relaxed">土日は取引所が休みです。値動きの代わりのトピックスです。</p>`
+    : '';
+  // AIについての注意書きは、記事のじゃまにならないよう一番下に置く
+  const aiNote = useWeekend
+    ? '※AIが毎日ちがうトピックスを書いています。まちがっていることもあります。'
+    : (state.marketNewsDisclaimer || '※これは実際の速報ではなく、経済を学ぶための解説です。');
 
   return `
     <h2 class="text-lg font-bold mb-4 border-b border-slate-100 pb-3 text-slate-800 flex items-center gap-2">
@@ -1828,6 +1842,7 @@ function renderNews() {
     ${learnHint}
     ${updatedLine}
     ${blocks}
+    <p class="ie-news-disclaimer mt-2">${esc(aiNote)}</p>
   `;
 }
 

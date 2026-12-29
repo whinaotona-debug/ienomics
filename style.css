@@ -91,6 +91,9 @@ html, body {
 }
 
 /* canvas の初期サイズは 300×150。親からはみ出すと隣のボタンのタップを奪う */
+/* 運用画面のグラフ。画面の高さに合わせて縦に大きく見せる */
+.ie-invest-chart { height: clamp(300px, 48vh, 420px); }
+
 .ie-chart-slot {
   position: relative;
   overflow: hidden;
