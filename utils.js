@@ -1,4 +1,4 @@
-﻿import { state } from './state.js?v=278';
+﻿import { state } from './state.js?v=279';
 
 /**
  * UI用フリガナ。親には出さない。子供でONのときだけ自前マークアップ。
@@ -649,39 +649,42 @@ function calcNextPaymentDate(p, today, todayStr) {
   return null;
 }
 
-/** 今月のスタンプ(1〜30)と連続お手伝い日数 */
-export function getHelpStampData(tasks) {
-  const approved = (tasks || []).filter(t => t.status === 'approved');
-  const nowJ = japanParts();
-  const year = nowJ.year;
-  const month = nowJ.month - 1;
-  const daysInMonth = new Date(Date.UTC(nowJ.year, nowJ.month, 0)).getUTCDate();
-  const cardDays = Math.min(30, daysInMonth);
+/**
+ * 今月のスタンプと連続お手伝い日数。
+ * スタンプは「完了報告した日」に押す（承認は待たない）。差し戻されると消え、報告し直した日に押される。
+ * runs: 日 → その日の時点で何日連続だったか（月をまたいで数える）
+ */
+export function getHelpStampData(tasks, now = new Date()) {
+  const nowJ = japanParts(now);
+  const cardDays = lastDayOfMonth(nowJ.year, nowJ.month);
+  const keyOf = (j) => `${j.year}-${j.month}-${j.day}`;
 
   const workDayKeys = new Set();
-  const stamped = new Set();
-
-  for (const t of approved) {
+  for (const t of tasks || []) {
+    if (t.status !== 'completed' && t.status !== 'approved') continue;
     const ts = t.completedAt || t.approvedAt || t.createdAt;
-    if (!ts) continue;
-    const j = japanParts(new Date(ts));
-    workDayKeys.add(`${j.year}-${j.month}-${j.day}`);
-    if (j.year === nowJ.year && j.month === nowJ.month) {
-      if (j.day >= 1 && j.day <= cardDays) stamped.add(j.day);
+    if (ts) workDayKeys.add(keyOf(japanParts(new Date(ts))));
+  }
+
+  const runUntil = (from) => {
+    let n = 0;
+    let cursor = { ...from };
+    while (workDayKeys.has(keyOf(cursor))) {
+      n++;
+      cursor = japanShiftDays(cursor, -1);
     }
-  }
+    return n;
+  };
 
-  let streak = 0;
-  let cursor = { ...nowJ };
-  if (!workDayKeys.has(`${cursor.year}-${cursor.month}-${cursor.day}`)) {
-    cursor = japanShiftDays(cursor, -1);
+  const runs = new Map();
+  for (let day = 1; day <= cardDays; day++) {
+    const n = runUntil({ ...nowJ, day });
+    if (n > 0) runs.set(day, n);
   }
-  while (workDayKeys.has(`${cursor.year}-${cursor.month}-${cursor.day}`)) {
-    streak++;
-    cursor = japanShiftDays(cursor, -1);
-  }
+  // 今日まだ報告していなくても、きのうまでの連続は続いている
+  const streak = runUntil(nowJ) || runUntil(japanShiftDays(nowJ, -1));
 
-  return { cardDays, stamped, streak, year, month };
+  return { cardDays, stamped: new Set(runs.keys()), runs, streak, year: nowJ.year, month: nowJ.month - 1, today: nowJ.day };
 }
 
 /**
@@ -1122,6 +1125,8 @@ export function getMarketFlashLine(marketName, newsItems) {
         ? `${about}↓ 約${Math.abs(pct).toFixed(1)}%`
         : `${about}→ ほぼ横ばい`)
     : '';
+  // AIの記事は値動きも自分の言葉で書いているので、定型の「→ ほぼ横ばい」を前に付けない
+  if (hit?.ai && hit.blurb && hit.date.replace(/-0/g, '-') === japanTodayKey()) return hit.blurb;
   if (hit?.blurb && move) return `${move}　${hit.blurb}`;
   if (hit?.blurb) return hit.blurb;
   if (move) return move;
@@ -1979,30 +1984,29 @@ const WEEKEND_NEWS_POOL = {
 
 /**
  * 土日トピックスを日付で選ぶ（同じ日は同じ内容、日が変われば入れ替わる）。
- * news.json の土日更新が無い／古いときの内蔵プール用。
+ * ふだんはAIが毎日書いた記事を出す。これはAIが書けなかった欄だけの非常用。
  */
 export function pickWeekendNewsItems(now = new Date()) {
   const j = japanParts(now);
-  const dayKey = j.year * 372 + j.month * 31 + j.day;
+  // 土日だけを数えた通し番号。暦の日付で回すと、次の土曜が前の日曜と同じになる
+  const days = Math.floor(Date.UTC(j.year, j.month - 1, j.day) / 86400000);
+  const weekendNo = Math.floor((days + 5) / 7) * 2 + (j.weekday === 0 ? 1 : 0);
   return WEEKEND_NEWS_ABOUTS.map((about, i) => {
     const pool = WEEKEND_NEWS_POOL[about] || [];
     if (!pool.length) return { about, title: about, url: 'https://www.boj.or.jp/' };
-    const idx = Math.abs(dayKey + i * 17) % pool.length;
+    const idx = (weekendNo + i * 3) % pool.length;
     const base = pool[idx];
     return { about, ...base };
   });
 }
 
-/** news.json の土日稿が「いまの土日」向けか（古い稿や平日稿は使わない） */
+/** news.json の土日稿が今日のものか（土曜の稿を日曜にも出すと、2日とも同じになる） */
 export function isFreshWeekendNews(updatedAt, now = new Date()) {
   const at = Date.parse(updatedAt || '');
   if (!Number.isFinite(at)) return false;
-  const jNow = japanParts(now);
-  const jAt = japanParts(new Date(at));
-  if (![0, 6].includes(jNow.weekday) || ![0, 6].includes(jAt.weekday)) return false;
-  // 土曜を起点にしたキーで、同じ週末かどうかだけ見る
-  const satKey = (j) => j.year * 372 + j.month * 31 + (j.weekday === 0 ? j.day - 1 : j.day);
-  return satKey(jNow) === satKey(jAt);
+  const a = japanParts(now);
+  const b = japanParts(new Date(at));
+  return [0, 6].includes(a.weekday) && a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
 /** チケット：子供が保有していて使用申請できる状態（旧 bought を含む） */

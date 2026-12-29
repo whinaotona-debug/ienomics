@@ -1,6 +1,6 @@
 ﻿// 使い方ガイド。ホーム画面の要素を1つずつスポットライトで示しながら説明する。
 // 対象は ui.js 側の data-tour 属性で指定する。
-import { esc } from './utils.js?v=278';
+import { esc } from './utils.js?v=279';
 
 const SEEN_KEY = 'ienomics_tutorial_seen';
 
@@ -91,7 +91,7 @@ const PARENT_STEPS = [
   {
     target: 'nav-history',
     title: '履歴とスタンプカード',
-    body: '獲得した円の履歴と、その月のお手伝いスタンプが見られます。連続記録も表示されます。'
+    body: '獲得した円の履歴と、その月のスタンプカードが見られます。完了を報告した日にハンコが押され、続けるほどハンコが変わります。'
   },
   {
     target: 'nav-settings',

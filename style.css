@@ -1037,18 +1037,84 @@ body.furigana-on .ie-status-chip {
 }
 .ie-setup-first-steps li + li { margin-top: 8px; }
 
-.ie-stamp-board {
-  background: linear-gradient(180deg, var(--ie-warm-soft) 0%, #fff 70%);
-  border: 1px solid #f3e0c8;
-  border-radius: 22px;
+/* —— スタンプカード（紙のカレンダーにハンコを押す） —— */
+.ie-sc {
+  position: relative;
+  padding: 18px 14px 14px;
+  color: #4a3b28;
+  background-color: #fbf3df;
+  /* 紙の繊維のざらつき */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .5' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .3 0 0 0 0 .14 0 0 0 .55 -.16'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)'/%3E%3C/svg%3E"),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.55), rgba(214, 184, 128, 0.18));
+  border: 1px solid #e2d0a8;
+  border-radius: 5px;
+  box-shadow: 0 1px 0 #fffaf0 inset, 0 2px 3px rgba(92, 68, 30, 0.16), 0 10px 22px rgba(92, 68, 30, 0.12);
 }
-
-.ie-stamp-on {
-  background: linear-gradient(180deg, #f0b27a, #e89a55) !important;
-  border-color: #e09148 !important;
-  color: #fff !important;
-  box-shadow: 0 4px 10px rgba(232, 154, 85, 0.35);
+.ie-sc-title { font-size: 11px; font-weight: 700; color: #8a6431; margin-bottom: 2px; }
+.ie-sc-streak { font-size: 15px; font-weight: 900; }
+.ie-sc-count { font-size: 20px; font-weight: 900; line-height: 1; flex-shrink: 0; }
+.ie-sc-count small { font-size: 11px; font-weight: 700; color: #7d6847; }
+.ie-sc-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1.5px solid #b99f6e;
+  border-left: 1px solid #d6c08f;
 }
+.ie-sc-grid > * { border-right: 1px solid #d6c08f; border-bottom: 1px solid #d6c08f; }
+.ie-sc-week { padding: 3px 0; text-align: center; font-size: 11px; font-weight: 700; color: #6f5a38; }
+.ie-sc-week.is-sun { color: #b8402f; }
+.ie-sc-week.is-sat { color: #35639c; }
+.ie-sc-day { position: relative; aspect-ratio: 1; }
+.ie-sc-day.is-today { background: rgba(240, 178, 122, 0.28); }
+.ie-sc-num { position: absolute; top: 2px; left: 4px; font-size: 10px; font-weight: 700; color: #7d6847; }
+.ie-sc-ink {
+  position: absolute;
+  inset: 19% 3% 0 16%;
+  transform: rotate(var(--tilt, 0deg));
+  opacity: 0.88;
+  mix-blend-mode: multiply;
+}
+.ie-sc-ink svg, .ie-sc-tier svg { display: block; width: 100%; height: 100%; }
+.ie-sc-ink.is-new { animation: ie-sc-ink 1100ms linear both; }
+.ie-sc-hanko {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  z-index: 5;
+  width: 78%;
+  height: 150%;
+  margin-left: -39%;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  animation: ie-sc-hanko 1100ms both;
+}
+.ie-sc-hanko i {
+  position: absolute;
+  inset: 0 12% 12%;
+  border-radius: 45% 45% 12% 12% / 22% 22% 6% 6%;
+  background: linear-gradient(90deg, #7a4a22, #c98d50 32%, #e2b07a 45%, #a9692f 72%, #6d3f1b);
+  box-shadow: 0 6px 10px rgba(60, 36, 12, 0.3);
+}
+.ie-sc-hanko b { position: absolute; left: 4%; right: 4%; bottom: 0; height: 13%; border-radius: 3px; }
+@keyframes ie-sc-hanko {
+  0% { opacity: 0; transform: translateY(-120%) rotate(-14deg); animation-timing-function: ease-out; }
+  22% { opacity: 1; transform: translateY(-75%) rotate(-10deg); animation-timing-function: cubic-bezier(0.7, 0, 1, 0.6); }
+  42% { opacity: 1; transform: translateY(0) scale(1.06, 0.92); }
+  56% { opacity: 1; transform: translateY(0) scale(1.04, 0.95); animation-timing-function: ease-out; }
+  100% { opacity: 0; transform: translateY(-110%) rotate(8deg); }
+}
+@keyframes ie-sc-ink {
+  0%, 41% { opacity: 0; transform: rotate(var(--tilt, 0deg)) scale(1.12); }
+  42% { opacity: 1; transform: rotate(var(--tilt, 0deg)) scale(1.12); }
+  60% { opacity: 1; transform: rotate(var(--tilt, 0deg)) scale(0.97); }
+  100% { opacity: 0.88; transform: rotate(var(--tilt, 0deg)) scale(1); }
+}
+.ie-sc-tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 12px; }
+.ie-sc-tier { text-align: center; font-size: 10px; font-weight: 700; color: #6f5a38; }
+.ie-sc-tier svg { width: 30px; height: 30px; margin: 0 auto 2px; opacity: 0.35; }
+.ie-sc-tier.is-reached svg { opacity: 1; }
+.ie-sc-note { margin-top: 10px; font-size: 11px; font-weight: 700; line-height: 1.6; color: #6f5a38; }
 
 .float-balloon {
   animation: float 4s ease-in-out infinite;

@@ -1,7 +1,7 @@
-﻿import { state } from './state.js?v=278';
-import { getIcon, rb, rbPair, esc, jobTitleHtml, formatTimeLeft, getCurrentMarketRates, getTemplateIdFromTask, formatRepeatLabel, formatPaymentSchedule, formatPaymentAmountLabel, scheduledPaymentAmount, getUpcomingPayments, getHelpStampData, groupPointActivityByDay, formatJapanClock, japanParts, japanDeadlineMs, japanDayStartMs, MARKET_ORDER, MARKET_META, CHART_TOTAL, getInvestmentPortfolioValue, getInvestmentValues, getTradeableMarkets, getMarketSheetInfo, getPortfolioHistory, getHeldMarketNames, getActiveInvestments, shouldSweepExpiredTask, getMarketFlashLine, getMarketMovePct, bankTotalBalance, bankTotalInterest, bankDepositPrincipal, getLineInstallGateKind, getSetupBrowserPromptKind, markInstallPromptDoneIfStandalone, isTicketIdleOwned, isChildVisibleTicket, pickWeekendNewsItems, isFreshWeekendNews, WEEKEND_NEWS_ABOUTS } from './utils.js?v=278';
-import { refreshTutorial } from './tutorial.js?v=278';
-import { auth } from './firebase.js?v=278';
+﻿import { state } from './state.js?v=279';
+import { getIcon, rb, rbPair, esc, jobTitleHtml, formatTimeLeft, getCurrentMarketRates, getTemplateIdFromTask, formatRepeatLabel, formatPaymentSchedule, formatPaymentAmountLabel, scheduledPaymentAmount, getUpcomingPayments, getHelpStampData, groupPointActivityByDay, formatJapanClock, japanParts, japanDeadlineMs, japanDayStartMs, MARKET_ORDER, MARKET_META, CHART_TOTAL, getInvestmentPortfolioValue, getInvestmentValues, getTradeableMarkets, getMarketSheetInfo, getPortfolioHistory, getHeldMarketNames, getActiveInvestments, shouldSweepExpiredTask, getMarketFlashLine, getMarketMovePct, bankTotalBalance, bankTotalInterest, bankDepositPrincipal, getLineInstallGateKind, getSetupBrowserPromptKind, markInstallPromptDoneIfStandalone, isTicketIdleOwned, isChildVisibleTicket, pickWeekendNewsItems, isFreshWeekendNews, WEEKEND_NEWS_ABOUTS } from './utils.js?v=279';
+import { refreshTutorial } from './tutorial.js?v=279';
+import { auth } from './firebase.js?v=279';
 import { isSignInWithEmailLink } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
 const appDiv = document.getElementById('app');
@@ -1747,16 +1747,17 @@ function renderNews() {
   const all = (state.marketNews || []).filter(n => n && (n.title || n.about));
   const weekendItems = all.filter(n => weekendAbout.includes(n.about) || (n.about && !marketAbout.has(n.about)));
   const useWeekend = weekendNow || state.marketNewsKind === 'weekend' || weekendItems.length >= 2;
-  // 土日は日付で回る内蔵トピック。news.json が同じ週末に更新されていればそれを優先
+  // 土日は日付で回る内蔵トピック。news.json に今日の記事がある欄だけ、そちらを優先
   const freshWeekendFile = useWeekend
     && state.marketNewsKind === 'weekend'
     && isFreshWeekendNews(state.marketNewsUpdatedAt, now)
-    && weekendItems.length >= 2;
-  const rotatingWeekend = pickWeekendNewsItems(now);
+    && weekendItems.length > 0;
+  const rotatingWeekend = pickWeekendNewsItems(now)
+    .map(base => (freshWeekendFile && weekendItems.find(n => n.about === base.about)) || base);
 
   const order = useWeekend ? weekendAbout : ['日経平均', 'S&P500', '金', '原油'];
   const pool = useWeekend
-    ? (freshWeekendFile ? weekendItems : rotatingWeekend)
+    ? rotatingWeekend
     : all.filter(n => marketAbout.has(n.about));
   const groups = order.map(about => ({
     about,
@@ -1795,7 +1796,7 @@ function renderNews() {
           : '';
         const detail = [legacyHtml, topicHtml, bodyHtml].filter(Boolean).join('');
         return `<article class="block p-3 rounded-xl bg-slate-50 border border-slate-100">
-          <p class="ie-news-kicker">${esc(g.about)}・学習用</p>
+          <p class="ie-news-kicker">${esc(g.about)}・${n.ai ? 'AIの記事' : 'しくみの解説'}${/^\d{4}-\d{2}-\d{2}$/.test(n.date || '') ? `（${Number(n.date.slice(5, 7))}月${Number(n.date.slice(8))}日）` : ''}</p>
           <p class="text-[14px] font-black text-slate-800 leading-snug ie-wrap-text${detail ? ' ie-news-title' : ''}">${esc(label)}</p>
           ${detail}
         </article>`;
@@ -1816,7 +1817,7 @@ function renderNews() {
     }
   }
   const learnHint = useWeekend
-    ? `<p class="text-[11px] font-bold text-slate-500 mb-3 leading-relaxed">土日は取引所が休みです。値動きの代わりに、日替わりのトピックスをまとめています。</p>`
+    ? `<p class="text-[11px] font-bold text-slate-500 mb-3 leading-relaxed">土日は取引所が休みです。値動きの代わりに、AIが毎日ちがうトピックスを書いています。まちがっていることもあります。</p>`
     : `<p class="ie-news-disclaimer mb-3">${esc(state.marketNewsDisclaimer || '※これは実際の速報ではなく、経済を学ぶための解説です。')}</p>`;
 
   return `
@@ -1978,6 +1979,112 @@ function renderTickets() {
     <div class="space-y-3 min-w-0">${list || `<p class="text-[11px] font-bold text-slate-500 text-center py-6">チケットはまだありません</p>`}</div>
   `;
 }
+/** 形は全部はなまる。連続日数で、まん中の文字が変わる（from 日連続から） */
+const STAMP_INK = '#cf3f32';
+const STAMP_TIERS = [
+  { from: 1, name: 'できた', lines: ['できた'] },
+  { from: 3, name: 'よくできました', lines: ['よく', 'できました'] },
+  { from: 7, name: 'すばらしい', lines: ['すばらしい'] },
+  { from: 14, name: 'おめでとうございます', lines: ['おめでとう', 'ございます'] },
+  { from: 30, name: 'おてつだいめいじん', lines: ['おてつだい', 'めいじん'] }
+];
+
+function stampTierIndex(run) {
+  let idx = 0;
+  STAMP_TIERS.forEach((t, i) => { if (run >= t.from) idx = i; });
+  return idx;
+}
+
+/** ハンコの印影。白い点は、インクのかすれ */
+function stampSvg(tier) {
+  const t = STAMP_TIERS[tier];
+  const paper = '#fdf6e4';
+  const petals = Array.from({ length: 10 }, (_, i) => {
+    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    return `<circle cx="${(50 + Math.cos(a) * 36.5).toFixed(1)}" cy="${(50 + Math.sin(a) * 36.5).toFixed(1)}" r="12.5"/>`;
+  }).join('');
+  const flower = `<g fill="currentColor">${petals}</g><circle cx="50" cy="50" r="38" fill="${paper}"/>`;
+  const text = (line, y, size) =>
+    `<text x="50" y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="currentColor">${line}</text>`;
+  const art = t.lines.length === 1
+    ? text(t.lines[0], t.lines[0].length > 3 ? 55 : 58.5, t.lines[0].length > 3 ? 14 : 23)
+    : text(t.lines[0], 47, 14) + text(t.lines[1], 64, 14);
+  const worn = `<g fill="${paper}" opacity="0.75"><circle cx="17" cy="37" r="1.8"/><circle cx="76" cy="19" r="1.4"/><circle cx="88" cy="60" r="2"/><circle cx="35" cy="88" r="1.6"/><circle cx="62" cy="91" r="1.1"/><circle cx="28" cy="18" r="1.1"/><circle cx="10" cy="57" r="1.3"/></g>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true" style="color:${STAMP_INK}">${flower}${art}${worn}</svg>`;
+}
+
+const STAMP_PRESS_MS = 1100;
+const STAMP_PRESS_MAX = 3; // 久しぶりに開いても長く待たせない
+let stampPress = null; // { monthKey, days, startedAt }
+
+/** まだ見ていないスタンプだけ、ハンコを押す動きを付ける。見たスタンプは端末に覚えておく */
+function takeNewStampDays(monthKey, stamped) {
+  const storeKey = `ienomics_stampSeen_${state.familyCode || ''}`;
+  let seen = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(storeKey) || 'null');
+    if (saved?.month === monthKey && Array.isArray(saved.days)) seen = saved.days;
+  } catch { /* 読めなければ、はじめて見る扱い */ }
+  const days = [...stamped];
+  const fresh = days.filter(d => !seen.includes(d));
+  if (fresh.length || seen.length !== days.length) {
+    try { localStorage.setItem(storeKey, JSON.stringify({ month: monthKey, days })); } catch { /* 保存できなくても表示はできる */ }
+  }
+  return fresh.slice(-STAMP_PRESS_MAX);
+}
+
+function renderStampCard({ cardDays, stamped, runs, streak, year, month, today }) {
+  const monthKey = `${state.familyCode || ''}:${year}-${month + 1}`;
+  const now = Date.now();
+  const playing = stampPress && stampPress.monthKey === monthKey
+    && now - stampPress.startedAt < stampPress.days.length * STAMP_PRESS_MS + 300;
+  const fresh = takeNewStampDays(monthKey, stamped);
+  if (fresh.length) {
+    if (playing) stampPress.days.push(...fresh.filter(d => !stampPress.days.includes(d)));
+    else stampPress = { monthKey, days: fresh, startedAt: now + 350 };
+  } else if (!playing) {
+    stampPress = null;
+  }
+
+  const firstWeekday = new Date(Date.UTC(year, month, 1)).getUTCDay();
+  const head = ['日', '月', '火', '水', '木', '金', '土']
+    .map((w, i) => `<span class="ie-sc-week${i === 0 ? ' is-sun' : i === 6 ? ' is-sat' : ''}">${w}</span>`).join('');
+  const blanks = '<span></span>'.repeat(firstWeekday);
+  const cells = Array.from({ length: cardDays }, (_, i) => {
+    const day = i + 1;
+    const run = runs.get(day) || 0;
+    let mark = '';
+    if (run) {
+      const tier = stampTierIndex(run);
+      const order = stampPress ? stampPress.days.indexOf(day) : -1;
+      // 途中で画面が描き直されても続きから動くよう、経過時間を差し引いた遅れを付ける
+      const delay = order >= 0 ? `animation-delay:${stampPress.startedAt + order * STAMP_PRESS_MS - now}ms;` : '';
+      const tilt = ((day * 37) % 25) - 12; // 手で押したような傾き。日ごとに決まる
+      mark = `<span class="ie-sc-ink${order >= 0 ? ' is-new' : ''}" style="--tilt:${tilt}deg;${delay}">${stampSvg(tier)}</span>${
+        order >= 0 ? `<span class="ie-sc-hanko" style="${delay}" aria-hidden="true"><i></i><b style="background:${STAMP_INK}"></b></span>` : ''}`;
+    }
+    const label = `${month + 1}月${day}日${run ? ` スタンプあり・${run}日連続` : ''}`;
+    return `<div class="ie-sc-day${day === today ? ' is-today' : ''}" role="img" aria-label="${label}"><span class="ie-sc-num">${day}</span>${mark}</div>`;
+  }).join('');
+
+  const next = STAMP_TIERS.find(t => t.from > streak);
+  const legend = STAMP_TIERS.map((t, i) =>
+    `<div class="ie-sc-tier${streak >= t.from ? ' is-reached' : ''}">${stampSvg(i)}<span>${t.from}日〜</span></div>`).join('');
+
+  return `<div class="ie-sc mb-6">
+      <div class="flex items-end justify-between mb-3 gap-2">
+        <div>
+          <p class="ie-sc-title">${month + 1}月のスタンプカード</p>
+          <p class="ie-sc-streak">${streak > 0 ? `${streak}日連続お手伝い達成中！` : '今日からスタンプを集めよう'}</p>
+        </div>
+        <p class="ie-sc-count">${stamped.size}<small> / ${cardDays}日</small></p>
+      </div>
+      <div class="ie-sc-grid">${head}${blanks}${cells}</div>
+      <div class="ie-sc-tiers">${legend}</div>
+      <p class="ie-sc-note">完了を報告した日にハンコが押されます。${next ? `あと${next.from - streak}日つづけると「${next.name}」のハンコになります。` : 'いちばん上のハンコです！'}</p>
+    </div>`;
+}
+
 function renderHistory() {
   const byDay = groupPointActivityByDay({
     tasks: state.tasks,
@@ -1990,14 +2097,6 @@ function renderHistory() {
   });
   const earnedTotal = byDay.reduce((s, g) => s + g.earned + g.gifted, 0);
   const spentTotal = byDay.reduce((s, g) => s + g.spent, 0);
-  const { cardDays, stamped, streak, month } = getHelpStampData(state.tasks);
-  const monthLabel = `${month + 1}月`;
-  const stampCells = Array.from({ length: cardDays }, (_, i) => {
-    const day = i + 1;
-    const on = stamped.has(day);
-    return `<div class="aspect-square rounded-xl flex flex-col items-center justify-center border text-[9px] font-black ${on ? 'ie-stamp-on' : 'bg-[#f7faf9] border-[#eaf1ee] text-[#b9cdc6]'}">${on ? '✓' : day}</div>`;
-  }).join('');
-
   const week = ['日', '月', '火', '水', '木', '金', '土'];
   const dayBlocks = byDay.length
     ? byDay.map(g => {
@@ -2058,19 +2157,7 @@ function renderHistory() {
       </div>
     </div>
 
-    <div class="mb-6 p-4 ie-stamp-board">
-      <div class="flex items-end justify-between mb-3 gap-2">
-        <div>
-          <p class="text-[10px] font-bold text-[#c4873f] tracking-wider mb-0.5">${monthLabel}のスタンプカード</p>
-          <p class="text-sm font-black text-[#1c2b27]">${streak > 0 ? `${streak}日連続お手伝い達成中！` : '今日からスタンプを集めよう'}</p>
-        </div>
-        <p class="text-[10px] font-bold text-[#7a8f88] shrink-0">${stamped.size}/${cardDays}日</p>
-      </div>
-      <div class="grid grid-cols-6 gap-1.5">
-        ${stampCells}
-      </div>
-      <p class="text-[9px] font-bold text-[#7a8f88] mt-3 leading-relaxed">お手伝いが承認された日にスタンプが押されます（1〜${cardDays}日）</p>
-    </div>
+    ${renderStampCard(getHelpStampData(state.tasks))}
 
     <p class="text-[10px] font-bold text-[#7a8f88] tracking-wider mb-2">日ごとの履歴</p>
     <div>${dayBlocks}</div>
@@ -2458,4 +2545,4 @@ function renderSetup() {
   else if (state.setupMode === 'parent_forgot') { content = `<div class="w-full max-w-sm bg-white p-8 rounded-3xl shadow-xl border border-slate-100 relative z-10"><button onclick="setSetupMode('parent_login')" class="absolute top-4 left-4 text-slate-400 hover:text-slate-600 font-bold text-sm">◀ 戻る</button><h3 class="font-black text-slate-800 mb-2 text-center text-lg mt-4">パスワード再設定</h3><p class="text-[10px] font-medium text-slate-400 text-center mb-6 leading-relaxed">登録しているメールアドレスを入力してください。<br>再設定用のリンクを送信します。</p><input type="email" id="reset-email" placeholder="メールアドレス" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl mb-6 font-bold text-sm focus:outline-none focus:border-slate-400 focus:bg-white transition" /><button onclick="sendPasswordReset()" class="solid-btn primary-btn w-full py-4 font-bold shadow-md">再設定メールを送信</button></div>`; }
   else if (state.setupMode === 'child') { content = `<div class="w-full max-w-sm bg-white p-8 rounded-3xl shadow-xl border border-slate-100 relative z-10"><button onclick="cancelSetup()" class="absolute top-4 left-4 text-slate-400 hover:text-slate-600 font-bold text-sm">◀ 戻る</button><h3 class="font-black text-slate-800 mb-2 text-center text-lg mt-4">親の同期IDを入力</h3><p class="text-[10px] font-medium text-slate-400 text-center mb-6 leading-relaxed">親のアプリの設定画面にある<br>「同期ID」を入力して連携します。</p><input id="setup-family-code" placeholder="IDを入力" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl mb-6 text-center font-mono font-black text-2xl uppercase tracking-widest focus:outline-none focus:border-slate-400 focus:bg-white transition" /><button onclick="joinFamily()" class="solid-btn primary-btn w-full py-4 font-bold shadow-md">同期してスタート</button></div>`; }
   return `<div class="h-full overflow-y-auto ie-setup-shell relative"><div class="min-h-full flex flex-col items-center justify-center p-6"><div class="w-24 h-24 mb-8 rounded-[28px] overflow-hidden bg-white shadow-[0_12px_32px_rgba(47,143,130,0.18)] flex items-center justify-center relative z-10 border border-[#eaf1ee]"><img src="logo.png" class="w-full h-full object-cover" onerror="this.style.display='none'" /></div><h1 class="text-3xl font-black text-[#1c2b27] mb-6 tracking-tight relative z-10">イエノミクス</h1>${content}${browserPrompt ? renderInstallHint() : ''}</div></div>`;
-}
+}
